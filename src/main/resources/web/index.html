@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CsvLab — Scala 3 CSV Workbench &amp; Query Engine</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">CL</div>
+        <div>
+          <div class="brand-name">CsvLab</div>
+          <div class="brand-sub">Scala 3 CSV Engine</div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-header">
+          <span>DATASETS</span>
+          <button id="btn-import" class="icon-btn" title="Import CSV">+</button>
+        </div>
+        <div id="dataset-list" class="dataset-list"></div>
+      </div>
+
+      <div class="sidebar-section history-section">
+        <div class="section-header">
+          <span>QUERY HISTORY</span>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="btn-theme" class="ghost-btn" title="Toggle theme">Theme</button>
+        <button id="btn-help" class="ghost-btn" title="Keyboard shortcuts (?)">? Shortcuts</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="active-name">Loading…</h1>
+          <span id="active-meta" class="meta-pill"></span>
+        </div>
+        <div class="topbar-actions">
+          <div class="tabs">
+            <button class="tab active" data-tab="data">Data</button>
+            <button class="tab" data-tab="profile">Profile</button>
+            <button class="tab" data-tab="sql">Query</button>
+          </div>
+          <button id="btn-export" class="btn-secondary">Export</button>
+        </div>
+      </header>
+
+      <div id="error-banner" class="error-banner hidden"></div>
+      <div id="warning-banner" class="warning-banner hidden"></div>
+
+      <section id="tab-data" class="tab-panel active">
+        <div class="toolbar">
+          <input id="quick-filter" type="text" placeholder="Filter visible rows…" />
+          <div class="toolbar-info" id="grid-status"></div>
+        </div>
+        <div class="table-wrap">
+          <table id="data-table">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-profile" class="tab-panel">
+        <div id="profile-grid" class="profile-grid"></div>
+      </section>
+
+      <section id="tab-sql" class="tab-panel">
+        <div class="sql-editor-wrap">
+          <textarea id="sql-input" rows="4" spellcheck="false">SELECT * LIMIT 25</textarea>
+          <div class="sql-bar">
+            <div class="sql-presets">
+              <button class="preset-btn" data-sql="SELECT * LIMIT 25">Sample 25</button>
+              <button class="preset-btn" id="preset-agg">Group &amp; Count</button>
+            </div>
+            <div class="sql-run-wrap">
+              <span id="sql-meta" class="sql-meta"></span>
+              <button id="btn-run-sql" class="btn-primary">Run Query (⌘↵)</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="sql-table">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Import Modal -->
+  <div id="modal-import" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Import CSV Dataset</h2>
+        <button class="close-btn" data-close="modal-import">&times;</button>
+      </div>
+      <label class="field">
+        <span>Dataset Name</span>
+        <input id="import-name" type="text" placeholder="e.g. Q4 Metrics" />
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>Delimiter</span>
+          <select id="import-sep">
+            <option value=",">Comma (,)</option>
+            <option value=";">Semicolon (;)</option>
+            <option value="\t">Tab (\t)</option>
+            <option value="|">Pipe (|)</option>
+          </select>
+        </label>
+        <label class="field checkbox-field">
+          <input id="import-header" type="checkbox" checked />
+          <span>First row is header</span>
+        </label>
+      </div>
+      <label class="field">
+        <span>Paste CSV or load a file</span>
+        <input id="import-file" type="file" accept=".csv,.tsv,.txt" />
+        <textarea id="import-csv" rows="8" placeholder="id,name,score&#10;1,Alpha,98.5&#10;2,Beta,87.2"></textarea>
+      </label>
+      <div class="modal-foot">
+        <button class="btn-secondary" data-close="modal-import">Cancel</button>
+        <button id="btn-do-import" class="btn-primary">Parse &amp; Load</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div id="modal-export" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Export Current View</h2>
+        <button class="close-btn" data-close="modal-export">&times;</button>
+      </div>
+      <div class="export-formats">
+        <button class="fmt-btn active" data-fmt="csv">CSV</button>
+        <button class="fmt-btn" data-fmt="tsv">TSV</button>
+        <button class="fmt-btn" data-fmt="json">JSON</button>
+        <button class="fmt-btn" data-fmt="markdown">Markdown</button>
+        <button class="fmt-btn" data-fmt="sql">SQL INSERT</button>
+      </div>
+      <textarea id="export-preview" rows="10" readonly></textarea>
+      <div class="modal-foot">
+        <button id="btn-copy-export" class="btn-secondary">Copy</button>
+        <button id="btn-download-export" class="btn-primary">Download File</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="modal-help" class="modal hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h2>Keyboard Shortcuts</h2>
+        <button class="close-btn" data-close="modal-help">&times;</button>
+      </div>
+      <div class="shortcut-list">
+        <div><kbd>?</kbd><span>Toggle this help overlay</span></div>
+        <div><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd><span>Switch Data / Profile / Query tabs</span></div>
+        <div><kbd>⌘</kbd>+<kbd>K</kbd><span>Focus SQL query editor</span></div>
+        <div><kbd>⌘</kbd>+<kbd>↵</kbd><span>Execute SQL query</span></div>
+        <div><kbd>Esc</kbd><span>Close open dialog</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: VirtusLab/scala-cli-setup@main
+        with:
+          jvm: temurin:21
+      - name: Compile
+        run: scala-cli compile .
+      - name: Run tests
+        run: scala-cli test .
+      - name: Run benchmark smoke check
+        run: scala-cli run . -- bench

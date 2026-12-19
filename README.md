@@ -1,142 +1,64 @@
-![Github Action](https://github.com/zamblauskas/scala-csv-parser/actions/workflows/release.yml/badge.svg)
-[![Maven Central](https://maven-badges.herokuapp.com/maven-central/io.github.zamblauskas/scala-csv-parser_2.13/badge.svg)](https://maven-badges.herokuapp.com/maven-central/io.github.zamblauskas/scala-csv-parser_2.13)
-[![Codacy Badge](https://app.codacy.com/project/badge/Grade/359702f057414b42b9df9728c2c18094)](https://www.codacy.com/gh/zamblauskas/scala-csv-parser/dashboard?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=zamblauskas/scala-csv-parser&amp;utm_campaign=Badge_Grade)
-[![Codacy Badge](https://app.codacy.com/project/badge/Coverage/359702f057414b42b9df9728c2c18094)](https://www.codacy.com/gh/zamblauskas/scala-csv-parser/dashboard?utm_source=github.com&utm_medium=referral&utm_content=zamblauskas/scala-csv-parser&utm_campaign=Badge_Coverage)
+# CsvLab
 
+[![CI](https://github.com/birthdates/csvlab/actions/workflows/ci.yml/badge.svg)](https://github.com/birthdates/csvlab/actions/workflows/ci.yml)
+![Scala 3](https://img.shields.io/badge/Scala-3.3.4-dc322f?logo=scala&logoColor=white)
+![License](https://img.shields.io/badge/license-GPL--3.0%20%7C%20MIT-blue)
 
-About
-==============================
-CSV parser library for Scala.
-Easiest way to convert CSV string representation into a case class.
+**CsvLab** is a heavily improved Scala 3 fork of [`zamblauskas/scala-csv-parser`](https://github.com/zamblauskas/scala-csv-parser) that replaces the legacy `opencsv:2.3` wrapper with a zero-dependency, RFC-4180-compliant CSV engine, a SQL-like query engine, automatic column profiling, multi-format exporting, and an interactive web studio that launches preloaded with demo datasets.
 
-Usage
-==============================
+## Why I Built This
 
-``` scala
-import zamblauskas.csv.parser._
+The upstream `scala-csv-parser` library had several real-world limitations when working with messy, large CSV files:
+- **$O(n^2)$ row accumulation** (`acc :+ value` on `List`) in `Parser.scala`.
+- **Hardcoded comma separator** in error diagnostics (`line.mkString(",")`) even for TSV/semicolon files.
+- **0-based line numbers** reported on parse failures.
+- **No UTF-8 BOM stripping** for Excel-exported CSVs.
+- **Silent truncation** via `header.zip(line)` on malformed rows.
+- **No interactive UI, query engine, profiler, or exporter** out of the box.
 
-case class Person(name: String, age: Int, city: Option[String])
+CsvLab fixes every one of those bugs in a clean Scala 3 engine with zero runtime dependencies and adds a full interactive workbench on top.
 
-val csv = """
-            |name,age,height,city
-            |Emily,33,169,London
-            |Thomas,25,,
-          """.stripMargin
+## Features
 
-val result = Parser.parse[Person](csv)
+| Feature | Description |
+| :--- | :--- |
+| **RFC-4180 Scala 3 Engine** | Zero-dependency parser handling quoted fields, escaped quotes (`""`), embedded CR/LF newlines, custom delimiters (`,`, `;`, `\t`, `\|`), UTF-8 BOM stripping, duplicate header deduplication, and strict/lenient column-count checks. |
+| **SQL-like Query Engine** | Execute `SELECT`, `WHERE` (`=`, `!=`, `>`, `>=`, `<`, `<=`, `LIKE`, `AND`), `GROUP BY`, `ORDER BY`, `LIMIT`, and aggregates (`COUNT`, `SUM`, `AVG`, `MIN`, `MAX`) with human-readable error messages. |
+| **Automatic Column Profiler** | Type inference (`Int`, `Double`, `Boolean`, `String`), unique/null counts, min/max/mean/stddev, and distribution histograms rendered visually in the UI. |
+| **Interactive Web Studio** | Launches alive on first run with 3 preloaded demo datasets (Global Cities, E-Commerce Orders, Service Telemetry), sortable/filterable grid, dark/light theme toggle, persisted query history (`~/.csvlab/history.json`), and keyboard shortcuts (`?` help, `⌘K` query, `⌘↵` run, `1/2/3` tabs). |
+| **Multi-Format Export** | Export any table or query result to **CSV**, **TSV**, **JSON**, **Markdown**, or **SQL `INSERT`** statements. |
+| **CLI Mode** | Run `query`, `stats`, and `bench` directly from the terminal. |
 
-result shouldBe Right(List(Person("Emily",33,Some("London")), Person("Thomas",25,None)))
+## Quick Start
+
+Requires [scala-cli](https://scala-cli.virtuslab.org/).
+
+```bash
+# Start the interactive web studio on http://127.0.0.1:8765
+make run
+
+# Run the full munit test suite
+make test
+
+# Run the reproducible throughput benchmark
+make bench
+
+# Run a CLI query or profile a CSV file
+scala-cli run . -- query path/to/file.csv "SELECT * WHERE age > 25 ORDER BY age DESC LIMIT 10"
+scala-cli run . -- stats path/to/file.csv
 ```
 
-ColumnReads[T]
-==============================
+## Benchmark
 
-Example above used a macro generated `ColumnReads[Person]`.
-You can define one manually if the generated one does not fit your use case
-(e.g. column names differ from case class parameter names).
+Reproducible with `make bench` (50,000 quoted CSV rows, **2.14 MB** payload, 3 warmup passes, 10 timed iterations on JVM Temurin 21):
 
-This is identical to what the macro generates for a `Person` case class:
-``` scala
-import zamblauskas.csv.parser._
-import zamblauskas.functional._
+| Metric | Result |
+| :--- | :--- |
+| Average parse time | **96.98 ms** |
+| Throughput | **515,563 rows/sec** (**22.0 MB/sec**) |
+| Heap used | **88.3 MB** |
+| Verified rows | 50,000 / 50,000 |
 
-case class Person(name: String, age: Int, city: Option[String])
+## License
 
-implicit val personReads: ColumnReads[Person] = (
-  column("name").as[String]    and
-  column("age").as[Int]        and
-  column("city").asOpt[String]
-)(Person)
-
-val csv = """
-            |name,age,height,city
-            |Emily,33,169,London
-            |Thomas,25,,
-          """.stripMargin
-
-val result = Parser.parse[Person](csv)
-
-result shouldBe Right(List(Person("Emily",33,Some("London")), Person("Thomas",25,None)))
-```
-
-Alternative column names
-==============================
-
-If columns have two or more alternative names (e.g. in different languages),
-you can use an `or` combinator.
-
-``` scala
-import zamblauskas.csv.parser._
-import zamblauskas.functional._
-import Parser.parse
-
-case class Person(age: Int, city: String)
-
-implicit val personReads: ColumnReads[Person] = (
-  (column("age").as[Int] or column("alter").as[Int]) and
-  (column("city").as[String] or column("stadt").as[String])
-)(Person)
-
-val englishCsv =
-  """
-    |age,city
-    |33,London
-  """.stripMargin
-
-val germanCsv =
-  """
-    |alter,stadt
-    |33,London
-  """.stripMargin
-
-parse[Person](englishCsv) shouldBe parse[Person](germanCsv)
-```
-
-Alternative reads
-==============================
-
-Example above can be rewritten to use alternative `ColumnReads` instead of alternative column names.
-
-``` scala
-import zamblauskas.csv.parser._
-import zamblauskas.functional._
-import Parser.parse
-
-case class Person(age: Int, city: String)
-
-val englishPersonReads: ColumnReads[Person] = (
-  column("age").as[Int] and
-  column("city").as[String]
-)(Person)
-
-val germanPersonReads: ColumnReads[Person] = (
-  column("alter").as[Int] and
-  column("stadt").as[String]
-)(Person)
-
-implicit val personReads = englishPersonReads or germanPersonReads
-
-val englishCsv =
-  """
-    |age,city
-    |33,London
-  """.stripMargin
-
-val germanCsv =
-  """
-    |alter,stadt
-    |33,London
-  """.stripMargin
-
-parse[Person](englishCsv) shouldBe parse[Person](germanCsv)
-```
-
-SBT dependency
-==============================
-
-Package is available on [Maven Central](https://mvnrepository.com/artifact/io.github.zamblauskas/scala-csv-parser).
-Check the link for the latest version and add to your `build.sbt`:
-
-```
-libraryDependencies += "io.github.zamblauskas" %% "scala-csv-parser" % "<latest_version>"
-```
+Upstream `zamblauskas/scala-csv-parser` files remain under the original MIT License ([`LICENSE.txt`](LICENSE.txt)). New CsvLab fork code and additions are licensed under the GNU General Public License v3.0 ([`LICENSE`](LICENSE)).

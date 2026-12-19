@@ -1,1 +1,21 @@
-target
+# Scala / JVM build artifacts
+target/
+.scala-build/
+.bsp/
+.metals/
+.bloop/
+*.class
+*.jar
+*.log
+csvlab
+
+# OS & editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
+
+# Local scratch & runtime history
+.csvlab/
+scratch/
