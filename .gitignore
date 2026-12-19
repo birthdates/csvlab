@@ -7,7 +7,7 @@ target/
 *.class
 *.jar
 *.log
-csvlab
+/csvlab
 
 # OS & editor files
 .DS_Store
@@ -17,5 +17,5 @@ csvlab
 *~
 
 # Local scratch & runtime history
-.csvlab/
+./csvlab/
 scratch/
